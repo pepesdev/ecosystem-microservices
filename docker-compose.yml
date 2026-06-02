@@ -22,14 +22,25 @@ services:
   product-service:
     build: ./product-service
     ports:
-      - "8083:8083"
+      - "8082:8082"
     environment:
       DB_URL: jdbc:postgresql://product-db:5432/product_db
       DB_USER: product_user
       DB_PASSWORD: product_pass
       JWT_SECRET: my-super-secret-key-demo-12345678901234567890
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
       - product-db
+      - kafka
+
+  notification-service:
+    build: ./notification-service
+    ports:
+      - "8083:8083"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      - kafka
 
   auth-db:
     image: postgres:16
@@ -39,6 +50,8 @@ services:
       POSTGRES_PASSWORD: auth_pass
     ports:
       - "5433:5432"
+    volumes:
+      - auth_db_data:/var/lib/postgresql/data
 
   product-db:
     image: postgres:16
@@ -47,4 +60,32 @@ services:
       POSTGRES_USER: product_user
       POSTGRES_PASSWORD: product_pass
     ports:
-      - "5435:5432"
+      - "5434:5432"
+    volumes:
+      - product_db_data:/var/lib/postgresql/data
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    ports:
+      - "9092:9092"
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENERS: PLAINTEXT://:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+
+volumes:
+  auth_db_data:
+  product_db_data:

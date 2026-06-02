@@ -3,6 +3,8 @@ package com.example.productservice.controller;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import com.example.productservice.event.ProductCreatedEvent;
+import com.example.productservice.event.ProductEventProducer;
 import com.example.productservice.product.Product;
 import com.example.productservice.product.ProductRequest;
 import com.example.productservice.repository.ProductRepository;
@@ -15,16 +17,27 @@ import java.util.List;
 public class ProductController {
     
      private final ProductRepository productRepository;
+     private final ProductEventProducer productEventProducer;
 
-    @PostMapping
-    public Product create(@RequestBody ProductRequest request) {
-        Product product = Product.builder()
-                .name(request.name())
-                .price(request.price())
-                .build();
+ @PostMapping
+public Product create(@RequestBody ProductRequest request) {
+    Product product = Product.builder()
+            .name(request.name())
+            .price(request.price())
+            .build();
 
-        return productRepository.save(product);
-    }
+    Product savedProduct = productRepository.save(product);
+
+    productEventProducer.sendProductCreatedEvent(
+            new ProductCreatedEvent(
+                    savedProduct.getId(),
+                    savedProduct.getName(),
+                    savedProduct.getPrice()
+            )
+    );
+
+    return savedProduct;
+}
 
     @GetMapping
     public List<Product> findAll() {
